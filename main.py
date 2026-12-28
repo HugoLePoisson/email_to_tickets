@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 
 class Ticket(BaseModel):
-    category: Literal["billing", "bug", "account", "other", "scam"]
+    category: Literal["billing", "bug", "account", "other"]
     priority: Literal["low", "medium", "high"]
     summary: str
     customer: str | None
@@ -34,8 +34,10 @@ EMAILS = [
     "Your product is terrible.",
     "Win a free cruise, click here"
 ]
-    
 
+file = open("example.txt", "w")
+file.close()   
+'''
 for email in EMAILS:
     messages = [
     {"role": "system", "content": INSTRUCTIONS},
@@ -44,21 +46,38 @@ for email in EMAILS:
     print(messages)
     response = chat(
         model="llama3.2",
-        messages=[
-            {"role": "system", "content": INSTRUCTIONS},
-            {"role": "user", "content": email},
-        ],
+        messages=messages,
         format=Tickets.model_json_schema(),  # forces this JSON shape
         options={"temperature": 0, "num_predict": 500},
     )
+
     with open("example.txt", "a") as file:
         s = "\nEMAIL:" + email
         file.write(s)
         file.write("\n")
         file.write(response.message.content)
-        s = "tokens in/out:" + str(response.prompt_eval_count) + str(response.eval_count)
+        s = "\ntokens in/out:" + str(response.prompt_eval_count) +"/"+ str(response.eval_count)
         file.write(s)
-        s = "seconds:" + str(round(response.total_duration / 1e9, 1))
+        s = "\nseconds:" + str(round(response.total_duration / 1e9, 1))
         file.write(s)
-        s = "stopped because:" + response.done_reason
+        s = "\nstopped because:" + response.done_reason
         file.write(s)
+'''
+EXPECTED = [1, 2, 0, 1, 0, 0, 1, 1, 0, 0]
+
+score = 0
+for email, expected in zip(EMAILS, EXPECTED):
+    messages = [
+        {"role": "system", "content": INSTRUCTIONS},
+        {"role": "user", "content": email},
+        ]
+    print(messages)
+    response = chat(
+            model="llama3.2",
+            messages=messages,
+            format=Tickets.model_json_schema(),  # forces this JSON shape
+            options={"temperature": 0, "num_predict": 500},
+        )
+    result = Tickets.model_validate_json(response.message.content)
+    score += len(result.tickets) == expected
+print(score, "/", len(EMAILS))
